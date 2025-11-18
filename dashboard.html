@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="UTF-8" />
+  <title>Dashboard</title>
+
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+
+<body>
+  <h1>COVID-19 Dashboard</h1>
+
+  <!-- User greeting -->
+  <div id="user-info"></div>
+
+  <hr />
+
+  <!-- Watchlist section -->
+  <section id="watchlist-section" class="card">
+    <h2>Watchlist</h2>
+
+    <div class="watchlist-input">
+      <input type="text" id="country-input" placeholder="Add country (e.g., USA)" />
+      <button id="addCountryBtn">Add</button>
+    </div>
+
+    <div class="table-container">
+      <table id="watchlist-table">
+        <thead>
+          <tr>
+            <th>Country</th>
+            <th>Flag</th>
+            <th>Cases</th>
+            <th>Today Cases</th>
+            <th>Deaths</th>
+            <th>Recovered</th>
+            <th>Active</th>
+            <th>Population</th>
+          </tr>
+        </thead>
+        <tbody id="watchlist-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <hr />
+
+  <!-- Continents Section -->
+  <section id="continents-section" class="card">
+    <h2>Continents Overview</h2>
+    <p id="continents-updated" class="muted">Last updated: never</p>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Continent</th>
+            <th>Cases</th>
+            <th>Today Cases</th>
+            <th>Deaths</th>
+            <th>Recovered</th>
+            <th>Active</th>
+            <th>Population</th>
+          </tr>
+        </thead>
+        <tbody id="continents-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Analysis Section -->
+  <section id="analysis-section" class="card">
+    <h2>Continent Analysis</h2>
+
+    <div class="strategy-controls">
+      <button id="btnStrategy1">Strategy 1</button>
+      <button id="btnStrategy2">Strategy 2</button>
+      <span id="analysis-status" class="muted">No analysis yet</span>
+    </div>
+
+    <div class="chart-wrapper">
+      <canvas id="analysisChart"></canvas>
+    </div>
+
+    <pre id="analysisRaw" class="raw-output"></pre>
+  </section>
+
+  <!-- Users History -->
+  <h2>Users History</h2>
+  <div id="usersList" class="users-grid"></div>
+
+  <!-- Global Stats -->
+  <section id="global-stats" class="card">
+    <div id="covidGlobalStats">
+      <h2>Loading global statistics...</h2>
+    </div>
+
+    <canvas id="GlobalChart"></canvas>
+  </section>
+
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

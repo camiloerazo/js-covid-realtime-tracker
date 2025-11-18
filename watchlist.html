@@ -1,0 +1,263 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Watchlist (search + pin + user)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width:1100px; margin:36px auto; padding:0 20px; }
+    h1 { margin-bottom:8px; }
+    .layout { display:flex; gap:20px; align-items:flex-start; }
+    .sidebar {
+      width:260px;
+      background:#f7f7f7;
+      padding:16px;
+      border-radius:8px;
+      box-shadow:0 1px 0 rgba(0,0,0,0.04);
+      flex-shrink:0;
+    }
+    .user-avatar {
+      width:56px;height:56px;border-radius:50%;
+      background:#ddd;display:inline-flex;align-items:center;justify-content:center;
+      font-weight:700;font-size:20px;color:#444;margin-right:12px;
+    }
+    .user-row { display:flex;align-items:center;margin-bottom:12px; }
+    .user-name { font-weight:600; }
+    .user-email { color:#666;font-size:13px; }
+
+    .content { flex:1; }
+    .controls { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+    input[type="search"] { flex:1; padding:8px 10px; font-size:14px; }
+    .list-container { background: #fff; padding:12px; border-radius:8px; box-shadow: 0 1px 0 rgba(0,0,0,0.04); }
+
+    table { width:100%; border-collapse:collapse; }
+    thead th { text-align:left; padding:8px; border-bottom:2px solid #ddd; font-weight:600; background:#fafafa; }
+    tbody tr { border-bottom:1px solid #eee; }
+    tbody td { padding:10px 8px; vertical-align:middle; }
+    tbody tr.watched .title { text-decoration:line-through; color:#777; }
+    .title { font-weight:500; }
+    .muted { color:#666; font-size:13px; }
+    button { padding:6px 10px; cursor:pointer; }
+    .small { font-size:13px; color:#666; padding:12px 8px; }
+
+    /* pin button styles */
+    .pin-btn {
+      background: transparent;
+      border: none;
+      font-size:18px;
+      line-height:1;
+      cursor:pointer;
+      padding:4px 6px;
+      color: #777;
+    }
+    .pin-btn[aria-pressed="true"] { color: #d9534f; } /* highlighted when pinned */
+    .pin-btn:focus { outline:2px solid #cce5ff; border-radius:4px; }
+
+    @media (max-width:860px){
+      .layout { flex-direction:column; }
+      .sidebar { width:100%; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Epitrack</h1>
+
+  <div class="layout">
+    <!-- left: user info -->
+    <aside class="sidebar" id="userCard" aria-label="User info">
+      <div class="user-row">
+        <div class="user-avatar" id="userAvatar">U</div>
+        <div>
+          <div class="user-name" id="userName">Loading...</div>
+          <div class="user-email" id="userEmail">&nbsp;</div>
+        </div>
+      </div>
+      <div class="small">User info will be fetched from API. This is a placeholder.</div>
+    </aside>
+
+    <!-- right: main content -->
+    <main class="content">
+      <div class="controls">
+        <input id="searchInput" type="search" placeholder="Search watchlist..." />
+      </div>
+
+      <div class="list-container">
+        <table aria-label="Watchlist table">
+          <thead>
+            <tr>
+              <th style="width:44px"></th>
+              <th>Title</th>
+              <th style="width:120px">Type</th>
+              <th style="width:90px">Year</th>
+              <th style="width:110px">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="listBody">
+            <tr><td colspan="5" class="small">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const key = 'watchlist';
+    const userKey = 'watchlistUser';
+    const searchInput = document.getElementById('searchInput');
+    const listBody = document.getElementById('listBody');
+
+    const userNameEl = document.getElementById('userName');
+    const userEmailEl = document.getElementById('userEmail');
+    const userAvatarEl = document.getElementById('userAvatar');
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(key) || '[]'); }
+      catch { return []; }
+    }
+    function save(items) { localStorage.setItem(key, JSON.stringify(items)); }
+
+    function loadUser() {
+      try { return JSON.parse(localStorage.getItem(userKey) || 'null'); }
+      catch { return null; }
+    }
+    function saveUser(u) { localStorage.setItem(userKey, JSON.stringify(u)); }
+
+    // Example seed data for layout/demo. Remove or replace when filling from API.
+    const sampleSeed = [
+      { title: 'Inception', type: 'Movie', year: 2010, watched: false, pinned: false, id: 's1' },
+      { title: 'The Mandalorian', type: 'TV', year: 2019, watched: true, pinned: true, id: 's2' },
+      { title: 'Planet Earth II', type: 'Doc', year: 2016, watched: false, pinned: false, id: 's3' }
+    ];
+    const sampleUser = { name: 'Sam Carter', email: 'sam.carter@example.com' };
+
+    function ensureSeed() {
+      const items = load();
+      if (!items.length) save(sampleSeed);
+      const u = loadUser();
+      if (!u) saveUser(sampleUser);
+    }
+
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    function renderUser() {
+      const u = loadUser();
+      if (!u) {
+        userNameEl.textContent = 'No user';
+        userEmailEl.textContent = '';
+        userAvatarEl.textContent = 'U';
+        return;
+      }
+      userNameEl.textContent = u.name || 'Unnamed';
+      userEmailEl.textContent = u.email || '';
+      // avatar: initials
+      const initials = (u.name || '').split(' ').map(p => p[0]).filter(Boolean).slice(0,2).join('').toUpperCase() || 'U';
+      userAvatarEl.textContent = initials;
+    }
+
+    function render(filter = '') {
+      const items = load();
+      const q = String(filter || '').trim().toLowerCase();
+
+      const displayed = items
+        .map((it, i) => ({ it, i }))
+        .filter(({it}) =>
+          !q || (it.title && it.title.toLowerCase().includes(q)) ||
+               (it.type && it.type.toLowerCase().includes(q)) ||
+               (it.year && String(it.year).includes(q))
+        )
+        .sort((a, b) => {
+          const pa = a.it.pinned ? 1 : 0;
+          const pb = b.it.pinned ? 1 : 0;
+          if (pa !== pb) return pb - pa;
+          return (a.it.title || '').localeCompare(b.it.title || '');
+        });
+
+      listBody.innerHTML = '';
+      if (!displayed.length) {
+        listBody.innerHTML = '<tr><td colspan="5" class="small">No items match your search.</td></tr>';
+        return;
+      }
+
+      displayed.forEach(({it, i}) => {
+        const tr = document.createElement('tr');
+        if (it.watched) tr.classList.add('watched');
+
+        tr.innerHTML = `
+          <td>
+            <button class="pin-btn" data-action="pin" data-index="${i}" aria-pressed="${it.pinned ? 'true' : 'false'}" title="${it.pinned ? 'Unpin' : 'Pin to top'}">
+              ${it.pinned ? '📌' : '📍'}
+            </button>
+          </td>
+          <td class="title">${escapeHtml(it.title || '')}</td>
+          <td class="muted">${escapeHtml(it.type || '')}</td>
+          <td class="muted">${escapeHtml(it.year || '')}</td>
+          <td>
+            <button data-action="toggleWatched" data-index="${i}">${it.watched ? 'Unwatch' : 'Watch'}</button>
+            <button data-action="remove" data-index="${i}">Remove</button>
+            <button data-action="details" data-index="${i}">Details</button>
+          </td>
+        `;
+        listBody.appendChild(tr);
+      });
+    }
+
+    function togglePin(realIndex) {
+      const items = load();
+      if (items[realIndex] == null) return;
+      items[realIndex].pinned = !items[realIndex].pinned;
+      save(items);
+      render(searchInput.value);
+    }
+
+    function toggleWatched(realIndex) {
+      const items = load();
+      if (items[realIndex] == null) return;
+      items[realIndex].watched = !items[realIndex].watched;
+      save(items);
+      render(searchInput.value);
+    }
+
+    function removeItem(realIndex) {
+      const items = load();
+      if (items[realIndex] == null) return;
+      items.splice(realIndex, 1);
+      save(items);
+      render(searchInput.value);
+    }
+
+    // Placeholder: fetch user from API and save to local storage
+    async function fetchUserFromAPI() {
+      // Example: const resp = await fetch('/api/user'); const u = await resp.json();
+      // saveUser(u); renderUser();
+    }
+
+    // Placeholder: fetch list from API and save to local storage
+    async function fetchFromAPI() {
+      // TODO: implement API fetch and then save(itemsFromApi); render();
+    }
+
+    // Events
+    searchInput.addEventListener('input', () => render(searchInput.value));
+    listBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const idx = btn.dataset.index;
+      if (!action || idx == null) return;
+      const realIndex = Number(idx);
+      if (action === 'pin') togglePin(realIndex);
+      else if (action === 'toggleWatched') toggleWatched(realIndex);
+      else if (action === 'remove') removeItem(realIndex);
+      else if (action === 'details') {
+        alert('Details for: ' + (btn.closest('tr')?.querySelector('.title')?.textContent || ''));
+      }
+    });
+
+    // Init
+    ensureSeed();
+    renderUser();
+    render();
+  </script>
+</body>
+</html>
